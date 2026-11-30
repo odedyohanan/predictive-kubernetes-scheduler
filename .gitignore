@@ -1,0 +1,19 @@
+# Spec and planning documents stay local (not published)
+initial-prompt.md
+project-structure.md
+platform-commands-example.md
+planning/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Experiment outputs (large, regenerable)
+results/
+datasets/
+
+# Local tooling / OS
+.DS_Store
+.claude/settings.local.json
