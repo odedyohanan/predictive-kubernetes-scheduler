@@ -7,7 +7,7 @@ UV ?= uv
 .DEFAULT_GOAL := help
 
 .PHONY: help setup lint fmt test test-integration doctor \
-        cluster-up cluster-down cluster-status infra-up infra-down experiment smoke clean
+        cluster-up cluster-down cluster-status trace infra-up infra-down experiment smoke clean
 
 help: ## Show available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -43,6 +43,13 @@ cluster-down: ## Delete the KWOK cluster
 
 cluster-status: ## Show nodes and KWOK configs
 	$(UV) run pks cluster-status
+
+# ---- Workload traces -----------------------------------------------------------------------------
+SCENARIO ?= scenarios/stable.yaml
+SEED ?= 42
+
+trace: ## Generate a seeded trace, e.g. make trace SCENARIO=scenarios/bursty.yaml SEED=7
+	$(UV) run pks trace --scenario $(SCENARIO) --seed $(SEED)
 
 # ---- Implemented in later Phase A steps -------------------------------------------------------
 infra-up: ## Start Prometheus, Grafana, kube-state-metrics (Step 4)
