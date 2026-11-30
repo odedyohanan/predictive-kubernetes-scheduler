@@ -12,7 +12,9 @@ It is a research project, not a production scheduler.
 
 ## Status
 
-**Phase A, step 1 of 8**: repository skeleton. Nothing runs against a cluster yet.
+**Phase A, step 2 of 8**: the KWOK testbed works. `make cluster-up` creates a cluster with virtual nodes,
+the real kube-scheduler places pods, pods complete after their trace duration, and synthetic CPU/memory usage
+is exposed as Prometheus metrics. Workload generation, observability and experiments come next.
 
 | Phase | Goal | Status |
 |---|---|---|
@@ -65,15 +67,27 @@ colima start --cpu 6 --memory 12 --vm-type vz
 make setup      # create the virtualenv from uv.lock
 make doctor     # check tool versions against the pins
 make test       # unit tests
+
+make cluster-up                 # KWOK cluster + 12 virtual nodes (scenarios/topologies/small.yaml)
+make cluster-status             # nodes, lifecycle stages, usage model, metrics
+make test-integration           # checks the testbed behaves as the experiment layer assumes
+make cluster-down
 ```
 
-Run `make help` for all targets. Cluster, observability and experiment targets arrive in later Phase A steps.
+Run `make help` for all targets. Observability and experiment targets arrive in later Phase A steps.
+
+## Learning notes
+
+Short notes written while building, about how the pieces work:
+
+- [01 — The KWOK testbed: what is real, what is simulated](docs/learning/01-kwok-testbed.md)
 
 ## Repository layout
 
 ```
-infrastructure/   pinned versions, KWOK configs, Prometheus/Grafana (Docker Compose)
-scenarios/        experiment definitions (YAML)
+infrastructure/   pinned versions, KWOK configs (stages, usage model, metrics, scheduler config)
+scenarios/        experiment definitions and cluster topologies (YAML)
+docs/learning/    notes on Kubernetes scheduling internals
 pks/              Python package: workload generation, testbed, runtime, datasets
 tests/            unit/, integration/ (needs a cluster), smoke/ (end to end)
 ```

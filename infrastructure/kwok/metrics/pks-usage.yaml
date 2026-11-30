@@ -1,0 +1,52 @@
+# Project metrics: instantaneous synthetic usage as gauges.
+#
+# kwok's cumulative CPU counters are integrated lazily at scrape time (first sample 0, aliasing), so the
+# dataset uses these gauges instead. Everything here is synthetic (source=synthetic_usage), never a
+# hardware measurement. Prometheus discovers one target per node via kwok's HTTP service discovery.
+kind: Metric
+apiVersion: kwok.x-k8s.io/v1alpha1
+metadata:
+  name: pks-usage
+spec:
+  path: "/metrics/nodes/{nodeName}/metrics/pks"
+  metrics:
+  - name: pks_pod_cpu_usage_cores
+    dimension: pod
+    help: Synthetic instantaneous CPU usage of the pod in cores (KWOK usage model)
+    kind: gauge
+    labels:
+    - name: namespace
+      value: 'pod.metadata.namespace'
+    - name: pod
+      value: 'pod.metadata.name'
+    - name: node
+      value: 'node.metadata.name'
+    value: 'pod.Usage("cpu")'
+  - name: pks_pod_memory_usage_bytes
+    dimension: pod
+    help: Synthetic instantaneous memory usage of the pod in bytes (KWOK usage model)
+    kind: gauge
+    labels:
+    - name: namespace
+      value: 'pod.metadata.namespace'
+    - name: pod
+      value: 'pod.metadata.name'
+    - name: node
+      value: 'node.metadata.name'
+    value: 'pod.Usage("memory")'
+  - name: pks_node_cpu_usage_cores
+    dimension: node
+    help: Synthetic instantaneous CPU usage of the node in cores (sum over its pods)
+    kind: gauge
+    labels:
+    - name: node
+      value: 'node.metadata.name'
+    value: 'node.Usage("cpu")'
+  - name: pks_node_memory_usage_bytes
+    dimension: node
+    help: Synthetic instantaneous memory usage of the node in bytes (sum over its pods)
+    kind: gauge
+    labels:
+    - name: node
+      value: 'node.metadata.name'
+    value: 'node.Usage("memory")'

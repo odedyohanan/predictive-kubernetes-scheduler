@@ -40,7 +40,7 @@ markers = [
 addopts = "-m 'not integration and not smoke'"
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]

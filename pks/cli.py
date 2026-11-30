@@ -49,10 +49,59 @@ def cmd_doctor(_: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+DEFAULT_TOPOLOGY = "scenarios/topologies/small.yaml"
+
+
+def cmd_cluster_up(args: argparse.Namespace) -> int:
+    from pks.testbed.kwok import KwokTestbed
+    from pks.testbed.topology import load_topology
+    from pks.versions import REPO_ROOT
+
+    topology = load_topology(REPO_ROOT / args.topology)
+    tb = KwokTestbed()
+    if args.recreate:
+        tb.destroy()
+    print(f"creating KWOK cluster {tb.name!r} (kubernetes {tb.versions.kube}) ...")
+    tb.create()
+    print(f"applying topology {args.topology}: {topology.node_count} nodes")
+    tb.apply_topology(topology)
+    tb.wait_ready()
+    print(f"ready. kubectl --context {tb.context} get nodes")
+    return 0
+
+
+def cmd_cluster_down(_: argparse.Namespace) -> int:
+    from pks.testbed.kwok import KwokTestbed
+
+    tb = KwokTestbed()
+    tb.destroy()
+    print(f"cluster {tb.name!r} deleted (or did not exist)")
+    return 0
+
+
+def cmd_cluster_status(_: argparse.Namespace) -> int:
+    from pks.testbed.kwok import KwokTestbed
+
+    tb = KwokTestbed()
+    if not tb.exists():
+        print(f"cluster {tb.name!r} does not exist")
+        return 1
+    print(tb.kubectl("get", "nodes", "-L", "pks.sim/node-group"))
+    print(tb.kubectl("get", "stages,clusterresourceusages,metrics"))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pks", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="check local tooling against pinned versions").set_defaults(func=cmd_doctor)
+
+    up = sub.add_parser("cluster-up", help="create the KWOK cluster and its virtual nodes")
+    up.add_argument("--topology", default=DEFAULT_TOPOLOGY, help="topology YAML, relative to the repo root")
+    up.add_argument("--recreate", action="store_true", help="delete an existing cluster first")
+    up.set_defaults(func=cmd_cluster_up)
+    sub.add_parser("cluster-down", help="delete the KWOK cluster").set_defaults(func=cmd_cluster_down)
+    sub.add_parser("cluster-status", help="show nodes and KWOK configs").set_defaults(func=cmd_cluster_status)
     return p
 
 

@@ -1,0 +1,15 @@
+# Small heterogeneous cluster for development and smoke tests: 12 virtual nodes, 3 sizes.
+# Total allocatable: 88 CPU, 352 GiB. Sizes are arbitrary; they are not modelled on real hardware.
+groups:
+- name: small
+  count: 6
+  cpu: "4"
+  memory: 16Gi
+- name: medium
+  count: 4
+  cpu: "8"
+  memory: 32Gi
+- name: large
+  count: 2
+  cpu: "16"
+  memory: 64Gi
