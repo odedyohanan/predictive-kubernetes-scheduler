@@ -12,9 +12,9 @@ It is a research project, not a production scheduler.
 
 ## Status
 
-**Phase A, step 2 of 8**: the KWOK testbed works. `make cluster-up` creates a cluster with virtual nodes,
-the real kube-scheduler places pods, pods complete after their trace duration, and synthetic CPU/memory usage
-is exposed as Prometheus metrics. Workload generation, observability and experiments come next.
+**Phase A, step 3 of 8**: the KWOK testbed works (step 2), and seeded workload traces can be generated
+and saved (step 3): Poisson, bursty (Markov-modulated) and periodic arrival scenarios, with resource requests
+kept separate from synthetic usage. Observability, trace replay and experiments come next.
 
 | Phase | Goal | Status |
 |---|---|---|
@@ -72,6 +72,8 @@ make cluster-up                 # KWOK cluster + 12 virtual nodes (scenarios/top
 make cluster-status             # nodes, lifecycle stages, usage model, metrics
 make test-integration           # checks the testbed behaves as the experiment layer assumes
 make cluster-down
+
+make trace SCENARIO=scenarios/bursty.yaml SEED=42   # -> results/traces/bursty-seed42/
 ```
 
 Run `make help` for all targets. Observability and experiment targets arrive in later Phase A steps.
@@ -81,6 +83,7 @@ Run `make help` for all targets. Observability and experiment targets arrive in 
 Short notes written while building, about how the pieces work:
 
 - [01 — The KWOK testbed: what is real, what is simulated](docs/learning/01-kwok-testbed.md)
+- [02 — Workload traces: seeded, persisted, replayable](docs/learning/02-workload-traces.md)
 
 ## Repository layout
 

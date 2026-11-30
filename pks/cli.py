@@ -91,6 +91,39 @@ def cmd_cluster_status(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_trace(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from pks.versions import REPO_ROOT
+    from pks.workload.generator import generate_trace
+    from pks.workload.spec import load_scenario
+
+    spec = load_scenario(REPO_ROOT / args.scenario)
+    trace = generate_trace(spec, args.seed)
+    out = Path(args.out) if args.out else REPO_ROOT / "results" / "traces" / f"{spec.name}-seed{args.seed}"
+    trace.save(out)
+    _print_trace(trace)
+    print(f"saved to {out.relative_to(REPO_ROOT) if out.is_relative_to(REPO_ROOT) else out.name}/")
+    return 0
+
+
+def cmd_trace_info(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from pks.workload.trace import Trace
+
+    _print_trace(Trace.load(Path(args.directory)))
+    return 0
+
+
+def _print_trace(trace) -> None:
+    import yaml
+
+    print(f"scenario {trace.spec.name!r}, seed {trace.seed}, {len(trace)} workloads")
+    print(f"trace hash {trace.hash}")
+    print(yaml.safe_dump(trace.summary(), sort_keys=False).rstrip())
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pks", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -102,6 +135,15 @@ def build_parser() -> argparse.ArgumentParser:
     up.set_defaults(func=cmd_cluster_up)
     sub.add_parser("cluster-down", help="delete the KWOK cluster").set_defaults(func=cmd_cluster_down)
     sub.add_parser("cluster-status", help="show nodes and KWOK configs").set_defaults(func=cmd_cluster_status)
+
+    tr = sub.add_parser("trace", help="generate and save a seeded workload trace from a scenario")
+    tr.add_argument("--scenario", required=True, help="scenario YAML, relative to the repo root")
+    tr.add_argument("--seed", type=int, required=True)
+    tr.add_argument("--out", help="output directory (default results/traces/<scenario>-seed<seed>)")
+    tr.set_defaults(func=cmd_trace)
+    ti = sub.add_parser("trace-info", help="verify and summarise a saved trace")
+    ti.add_argument("directory")
+    ti.set_defaults(func=cmd_trace_info)
     return p
 
 

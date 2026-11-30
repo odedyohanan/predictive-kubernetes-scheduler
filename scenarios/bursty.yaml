@@ -1,0 +1,43 @@
+# Bursty: 2-state Markov-modulated Poisson. Burst onsets are random (unpredictable); a burst, once started,
+# lasts ~40 s on average (autocorrelation). Mean rate ~0.53/s (~73 requested cores); bursts exceed capacity.
+name: bursty
+description: Calm periods interrupted by random bursts of arrivals; same workload mix as stable.
+horizon_s: 1200
+arrivals:
+  kind: mmpp
+  calm_rate_per_s: 0.25
+  burst_rate_per_s: 1.6
+  calm_mean_dwell_s: 150
+  burst_mean_dwell_s: 40
+classes:
+  - name: service
+    weight: 0.3
+    cpu_request_m: {kind: lognormal, median: 1000, sigma: 0.4, round_to: 100, clip_min: 100, clip_max: 4000}
+    mem_request_mi: {kind: lognormal, median: 2048, sigma: 0.4, round_to: 128, clip_min: 256, clip_max: 8192}
+    duration_s: {kind: lognormal, median: 300, sigma: 0.5, clip_min: 60, clip_max: 900}
+    # services over-request CPU; some have periodic bursts above their request
+    cpu_usage:
+      ratio: {kind: lognormal, median: 0.6, sigma: 0.35, clip_max: 2.0}
+      profiles: {constant: 0.6, square: 0.4}
+      burst_factor: {kind: uniform, low: 1.5, high: 3.0}
+      square_period_s: {kind: choice, values: [30, 60, 120]}
+      square_duty: {kind: uniform, low: 0.2, high: 0.4}
+    mem_usage:
+      ratio: {kind: uniform, low: 0.5, high: 0.9}
+      profiles: {constant: 0.7, ramp: 0.3}
+    usage_correlation: 0.5
+  - name: batch
+    weight: 0.7
+    cpu_request_m: {kind: lognormal, median: 500, sigma: 0.6, round_to: 50, clip_min: 50, clip_max: 4000}
+    mem_request_mi: {kind: lognormal, median: 1024, sigma: 0.6, round_to: 64, clip_min: 64, clip_max: 8192}
+    duration_s: {kind: exponential, mean: 60, clip_min: 10, clip_max: 600}
+    # batch jobs use close to their request, some above; many ramp up
+    cpu_usage:
+      ratio: {kind: lognormal, median: 0.9, sigma: 0.3, clip_max: 2.0}
+      profiles: {constant: 0.5, ramp: 0.5}
+      ramp_start_factor: {kind: uniform, low: 0.1, high: 0.5}
+      ramp_fraction: {kind: uniform, low: 0.2, high: 0.6}
+    mem_usage:
+      ratio: {kind: lognormal, median: 0.8, sigma: 0.25, clip_max: 1.5}
+      profiles: {constant: 0.4, ramp: 0.6}
+    usage_correlation: 0.3
