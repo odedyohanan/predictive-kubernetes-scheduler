@@ -1,0 +1,17 @@
+# Baseline KubeSchedulerConfiguration (Phase A: the default scheduler, made explicit).
+#
+# Everything not listed here keeps the upstream defaults for Kubernetes 1.35 (default plugin set and
+# weights; NodeResourcesFit with LeastAllocated scoring). kwokctl overwrites clientConnection.kubeconfig.
+#
+# clientConnection.qps/burst are raised on purpose: with --config, kube-scheduler ignores the
+# --kube-api-qps/--kube-api-burst flags (so kwokctl's --disable-qps-limits does not reach it), and the
+# defaults (50/100) would throttle binding during bursts and confound scheduling-latency measurements.
+apiVersion: kubescheduler.config.k8s.io/v1
+kind: KubeSchedulerConfiguration
+clientConnection:
+  qps: 5000
+  burst: 10000
+leaderElection:
+  leaderElect: false
+profiles:
+- schedulerName: default-scheduler

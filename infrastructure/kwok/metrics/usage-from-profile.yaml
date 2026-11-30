@@ -1,0 +1,58 @@
+# Project synthetic usage model: per-pod CPU and memory usage as a function of pod age.
+#
+# The trace renderer writes the profile parameters as annotations (all randomness is drawn in Python from
+# the seed; KWOK only evaluates a deterministic function). Units: CPU in millicores, memory in MiB.
+#
+#   pks.sim/<r>-profile   constant | ramp | square        (<r> is cpu or mem)
+#   pks.sim/<r>-base      usage level at t=0 (constant: the only level)
+#   pks.sim/<r>-peak      ramp: level reached at t=period; square: level during the "on" part
+#   pks.sim/<r>-period-s  ramp: ramp length; square: cycle length (integer seconds, >= 1)
+#   pks.sim/<r>-on-s      square: seconds "on" per cycle (integer)
+#
+#   constant: u(t) = base
+#   ramp:     u(t) = base + (peak - base) * min(t / period, 1)
+#   square:   u(t) = peak if (floor(t) mod period) < on else base
+#
+# t is pod.SinceSecond(): seconds since the pod's creationTimestamp (so time spent Pending counts).
+# Pods without the profile annotation report 1m CPU / 1Mi memory, like kwok's default.
+# The renderer always writes all five annotations per resource, so the map lookups below never miss.
+# pks.workload.usage implements the same functions in Python (tests keep the two in sync).
+apiVersion: kwok.x-k8s.io/v1alpha1
+kind: ClusterResourceUsage
+metadata:
+  name: usage-from-profile
+spec:
+  usages:
+  - usage:
+      cpu:
+        expression: |
+          !("pks.sim/cpu-profile" in pod.metadata.annotations) ? Quantity("1m") :
+          Quantity("1m") * (
+            pod.metadata.annotations["pks.sim/cpu-profile"] == "ramp" ?
+              double(pod.metadata.annotations["pks.sim/cpu-base"])
+              + (double(pod.metadata.annotations["pks.sim/cpu-peak"]) - double(pod.metadata.annotations["pks.sim/cpu-base"]))
+              * (pod.SinceSecond() < double(pod.metadata.annotations["pks.sim/cpu-period-s"])
+                 ? pod.SinceSecond() / double(pod.metadata.annotations["pks.sim/cpu-period-s"]) : 1.0)
+            : pod.metadata.annotations["pks.sim/cpu-profile"] == "square" ?
+              (int(pod.SinceSecond()) % int(pod.metadata.annotations["pks.sim/cpu-period-s"])
+                 < int(pod.metadata.annotations["pks.sim/cpu-on-s"])
+               ? double(pod.metadata.annotations["pks.sim/cpu-peak"])
+               : double(pod.metadata.annotations["pks.sim/cpu-base"]))
+            : double(pod.metadata.annotations["pks.sim/cpu-base"])
+          )
+      memory:
+        expression: |
+          !("pks.sim/mem-profile" in pod.metadata.annotations) ? Quantity("1Mi") :
+          Quantity("1Mi") * (
+            pod.metadata.annotations["pks.sim/mem-profile"] == "ramp" ?
+              double(pod.metadata.annotations["pks.sim/mem-base"])
+              + (double(pod.metadata.annotations["pks.sim/mem-peak"]) - double(pod.metadata.annotations["pks.sim/mem-base"]))
+              * (pod.SinceSecond() < double(pod.metadata.annotations["pks.sim/mem-period-s"])
+                 ? pod.SinceSecond() / double(pod.metadata.annotations["pks.sim/mem-period-s"]) : 1.0)
+            : pod.metadata.annotations["pks.sim/mem-profile"] == "square" ?
+              (int(pod.SinceSecond()) % int(pod.metadata.annotations["pks.sim/mem-period-s"])
+                 < int(pod.metadata.annotations["pks.sim/mem-on-s"])
+               ? double(pod.metadata.annotations["pks.sim/mem-peak"])
+               : double(pod.metadata.annotations["pks.sim/mem-base"]))
+            : double(pod.metadata.annotations["pks.sim/mem-base"])
+          )

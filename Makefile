@@ -7,10 +7,10 @@ UV ?= uv
 .DEFAULT_GOAL := help
 
 .PHONY: help setup lint fmt test test-integration doctor \
-        cluster-up cluster-down infra-up infra-down experiment smoke clean
+        cluster-up cluster-down cluster-status infra-up infra-down experiment smoke clean
 
 help: ## Show available targets
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
 setup: ## Create the virtualenv from the lock file
 	$(UV) sync --frozen
@@ -32,13 +32,19 @@ test-integration: ## Integration tests (needs `make cluster-up`)
 doctor: ## Check local tooling against pinned versions
 	$(UV) run pks doctor
 
+# ---- KWOK cluster --------------------------------------------------------------------------------
+TOPOLOGY ?= scenarios/topologies/small.yaml
+
+cluster-up: ## Create the KWOK cluster, e.g. make cluster-up TOPOLOGY=scenarios/topologies/small.yaml
+	$(UV) run pks cluster-up --topology $(TOPOLOGY)
+
+cluster-down: ## Delete the KWOK cluster
+	$(UV) run pks cluster-down
+
+cluster-status: ## Show nodes and KWOK configs
+	$(UV) run pks cluster-status
+
 # ---- Implemented in later Phase A steps -------------------------------------------------------
-cluster-up: ## Create the KWOK cluster (Step 2)
-	@echo "not implemented yet (Phase A step 2)"; exit 1
-
-cluster-down: ## Delete the KWOK cluster (Step 2)
-	@echo "not implemented yet (Phase A step 2)"; exit 1
-
 infra-up: ## Start Prometheus, Grafana, kube-state-metrics (Step 4)
 	@echo "not implemented yet (Phase A step 4)"; exit 1
 
