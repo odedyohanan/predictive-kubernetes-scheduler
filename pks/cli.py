@@ -67,6 +67,51 @@ def cmd_cluster_up(args: argparse.Namespace) -> int:
     tb.apply_topology(topology)
     tb.wait_ready()
     print(f"ready. kubectl --context {tb.context} get nodes")
+    _link_observability(tb)
+    return 0
+
+
+def _link_observability(tb) -> None:
+    from pks.observability import Observability
+
+    connected = Observability().link(tb)
+    if connected:
+        print(f"observability linked to cluster network {tb.docker_network()}: {', '.join(connected)}")
+
+
+def cmd_infra_up(args: argparse.Namespace) -> int:
+    from pks.observability import GRAFANA_URL, PROMETHEUS_URL, Observability
+    from pks.testbed.kwok import KwokTestbed
+
+    obs = Observability()
+    obs.up(with_ksm=args.with_ksm)
+    tb = KwokTestbed()
+    if tb.exists():
+        _link_observability(tb)
+    else:
+        print("no cluster running yet; `make cluster-up` will link the stack to it")
+    print(f"Prometheus {PROMETHEUS_URL}   Grafana {GRAFANA_URL}")
+    return 0
+
+
+def cmd_infra_down(args: argparse.Namespace) -> int:
+    from pks.observability import Observability
+
+    Observability().down(remove_data=args.remove_data)
+    print("observability stack stopped" + (" and its data removed" if args.remove_data else " (data kept)"))
+    return 0
+
+
+def cmd_infra_status(_: argparse.Namespace) -> int:
+    from pks.observability import Observability, summarize_targets
+
+    obs = Observability()
+    running = obs.running()
+    print("containers:", ", ".join(running) or "none")
+    if "pks-prometheus" not in running:
+        return 1
+    for job, state in summarize_targets(obs.targets()).items():
+        print(f"  {job:26s} {state}")
     return 0
 
 
@@ -124,6 +169,31 @@ def _print_trace(trace) -> None:
     print(yaml.safe_dump(trace.summary(), sort_keys=False).rstrip())
 
 
+def cmd_replay(args: argparse.Namespace) -> int:
+    import time
+    from pathlib import Path
+
+    from pks.run.kube import Kube
+    from pks.run.render import validate_run_id
+    from pks.run.session import ReplaySession
+    from pks.testbed.kwok import KwokTestbed
+    from pks.versions import REPO_ROOT
+    from pks.workload.trace import Trace
+
+    trace = Trace.load(Path(args.trace))
+    run_id = validate_run_id(args.run_id or f"{trace.spec.name}-s{trace.seed}-{time.strftime('%m%d-%H%M%S')}")
+    tb = KwokTestbed()
+    if not tb.exists():
+        print("no cluster running (make cluster-up)")
+        return 1
+    out = REPO_ROOT / "results" / "runs" / run_id
+    result = ReplaySession(Kube(tb.kubeconfig_path()), trace, run_id, out, drain_grace_s=args.drain_grace_s).run()
+    import yaml
+
+    print(yaml.safe_dump(result.summary, sort_keys=False).rstrip())
+    return 0 if result.complete else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pks", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -136,11 +206,24 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("cluster-down", help="delete the KWOK cluster").set_defaults(func=cmd_cluster_down)
     sub.add_parser("cluster-status", help="show nodes and KWOK configs").set_defaults(func=cmd_cluster_status)
 
+    iu = sub.add_parser("infra-up", help="start Prometheus and Grafana (outside the cluster) and link them")
+    iu.add_argument("--with-ksm", action="store_true", help="also run kube-state-metrics (pulls registry.k8s.io)")
+    iu.set_defaults(func=cmd_infra_up)
+    idn = sub.add_parser("infra-down", help="stop the observability stack")
+    idn.add_argument("--remove-data", action="store_true", help="also delete Prometheus and Grafana volumes")
+    idn.set_defaults(func=cmd_infra_down)
+    sub.add_parser("infra-status", help="containers and Prometheus target health").set_defaults(func=cmd_infra_status)
+
     tr = sub.add_parser("trace", help="generate and save a seeded workload trace from a scenario")
     tr.add_argument("--scenario", required=True, help="scenario YAML, relative to the repo root")
     tr.add_argument("--seed", type=int, required=True)
     tr.add_argument("--out", help="output directory (default results/traces/<scenario>-seed<seed>)")
     tr.set_defaults(func=cmd_trace)
+    rp = sub.add_parser("replay", help="replay a saved trace against the KWOK cluster and record the outcome")
+    rp.add_argument("--trace", required=True, help="trace directory (from `pks trace`)")
+    rp.add_argument("--run-id", help="lowercase DNS label; default <scenario>-s<seed>-<timestamp>")
+    rp.add_argument("--drain-grace-s", type=float, default=300.0, help="extra wait for pods to finish")
+    rp.set_defaults(func=cmd_replay)
     ti = sub.add_parser("trace-info", help="verify and summarise a saved trace")
     ti.add_argument("directory")
     ti.set_defaults(func=cmd_trace_info)

@@ -1,0 +1,20 @@
+# Smoke: ~50 short workloads in 60 s, for integration tests and quick end-to-end checks (~2 minutes).
+name: smoke
+description: Short Poisson run with short-lived pods; not calibrated for research use.
+horizon_s: 60
+arrivals:
+  kind: poisson
+  rate_per_s: 0.8
+classes:
+  - name: short
+    weight: 1
+    cpu_request_m: {kind: lognormal, median: 1000, sigma: 0.5, round_to: 100, clip_min: 100, clip_max: 4000}
+    mem_request_mi: {kind: lognormal, median: 1024, sigma: 0.5, round_to: 64, clip_min: 64, clip_max: 8192}
+    duration_s: {kind: uniform, low: 5, high: 20}
+    cpu_usage:
+      ratio: {kind: lognormal, median: 0.8, sigma: 0.3}
+      profiles: {constant: 1, ramp: 1, square: 1}
+      square_period_s: {kind: constant, value: 6}
+      square_duty: {kind: constant, value: 0.5}
+    mem_usage:
+      ratio: {kind: uniform, low: 0.5, high: 1.0}

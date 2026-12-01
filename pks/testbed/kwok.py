@@ -96,8 +96,31 @@ class KwokTestbed:
         self.kubectl("apply", "-f", str(self.kwok_dir / "stages"), "-f", str(self.kwok_dir / "metrics"))
 
     def destroy(self) -> None:
+        self.detach_foreign_containers()
         if self.exists():
             self.run(["kwokctl", "delete", "cluster", "--name", self.name], None, None)
+
+    def detach_foreign_containers(self) -> list[str]:
+        """Disconnect containers that are not part of this cluster (e.g. Prometheus) from its docker network.
+
+        kwokctl cannot remove the network while other containers are attached to it.
+        """
+        network = self.docker_network()
+        if not network:
+            return []
+        try:
+            out = self.run(
+                ["docker", "network", "inspect", network, "--format", "{{range .Containers}}{{.Name}} {{end}}"],
+                None,
+                None,
+            )
+        except TestbedError:
+            return []  # network does not exist
+        own_prefix = f"kwok-{self.name}-"
+        foreign = [c for c in out.split() if not c.startswith(own_prefix)]
+        for c in foreign:
+            self.run(["docker", "network", "disconnect", network, c], None, None)
+        return foreign
 
     # ---- topology ---------------------------------------------------------------------------
     def apply_topology(self, topology: Topology) -> None:

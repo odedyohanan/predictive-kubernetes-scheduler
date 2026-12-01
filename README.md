@@ -12,9 +12,10 @@ It is a research project, not a production scheduler.
 
 ## Status
 
-**Phase A, step 3 of 8**: the KWOK testbed works (step 2), and seeded workload traces can be generated
-and saved (step 3): Poisson, bursty (Markov-modulated) and periodic arrival scenarios, with resource requests
-kept separate from synthetic usage. Observability, trace replay and experiments come next.
+**Phase A, step 5 of 8**: the KWOK testbed works (step 2), seeded workload traces can be generated
+(step 3), Prometheus + Grafana observe the cluster from outside (step 4), and a saved trace can be replayed
+against the real scheduler while every pod's lifecycle and node state is recorded to Parquet (step 5).
+Experiment orchestration and dashboards come next.
 
 | Phase | Goal | Status |
 |---|---|---|
@@ -74,9 +75,21 @@ make test-integration           # checks the testbed behaves as the experiment l
 make cluster-down
 
 make trace SCENARIO=scenarios/bursty.yaml SEED=42   # -> results/traces/bursty-seed42/
+
+make infra-up                   # Prometheus http://127.0.0.1:9090, Grafana http://127.0.0.1:3000
+make infra-status
+
+make trace SCENARIO=scenarios/smoke.yaml SEED=1
+uv run pks replay --trace results/traces/smoke-seed1      # ~2 min -> results/runs/<run-id>/
 ```
 
-Run `make help` for all targets. Observability and experiment targets arrive in later Phase A steps.
+Long runs go through `scripts/gentle.sh` (background QoS on the efficiency cores, own process group;
+stop with `scripts/stop.sh`), e.g. `scripts/gentle.sh overnight scripts/overnight.sh`.
+
+Run `make help` for all targets. Experiment targets arrive in later Phase A steps.
+
+Behind a TLS-inspecting corporate proxy, Docker inside the Colima VM may reject `registry.k8s.io` (used by
+the optional kube-state-metrics, `make infra-up KSM=1`) until the proxy's root CA is trusted in the VM.
 
 ## Learning notes
 
@@ -84,6 +97,8 @@ Short notes written while building, about how the pieces work:
 
 - [01 — The KWOK testbed: what is real, what is simulated](docs/learning/01-kwok-testbed.md)
 - [02 — Workload traces: seeded, persisted, replayable](docs/learning/02-workload-traces.md)
+- [03 — Observing the cluster from outside](docs/learning/03-observability.md)
+- [04 — Replaying a trace and recording what the scheduler did](docs/learning/04-replay-and-recording.md)
 
 ## Repository layout
 
@@ -92,6 +107,7 @@ infrastructure/   pinned versions, KWOK configs (stages, usage model, metrics, s
 scenarios/        experiment definitions and cluster topologies (YAML)
 docs/learning/    notes on Kubernetes scheduling internals
 pks/              Python package: workload generation, testbed, runtime, datasets
+scripts/          gentle.sh / stop.sh for long runs, overnight.sh batch of replays
 tests/            unit/, integration/ (needs a cluster), smoke/ (end to end)
 ```
 

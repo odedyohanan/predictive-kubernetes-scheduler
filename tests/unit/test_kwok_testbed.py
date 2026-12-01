@@ -82,3 +82,21 @@ def test_names_derived_from_cluster_name():
     assert tb.docker_network() == "kwok-pks"
     assert tb.container("kube-scheduler") == "kwok-pks-kube-scheduler"
     assert tb.kubeconfig_path().parts[-3:] == ("clusters", "pks", "kubeconfig.yaml")
+
+
+def test_destroy_detaches_foreign_containers_before_delete():
+    """kwokctl cannot remove the cluster network while e.g. Prometheus is still attached."""
+
+    class R(FakeRunner):
+        def __call__(self, argv, env=None, stdin=None):
+            if list(argv[:3]) == ["docker", "network", "inspect"]:
+                self.calls.append((list(argv), env, stdin))
+                return "kwok-pks-kube-apiserver kwok-pks-etcd pks-prometheus "
+            return super().__call__(argv, env, stdin)
+
+    r = R(clusters="pks\n")
+    KwokTestbed(V, runner=r).destroy()
+    argvs = r.argvs()
+    disconnects = [a for a in argvs if a[:3] == ["docker", "network", "disconnect"]]
+    assert disconnects == [["docker", "network", "disconnect", "kwok-pks", "pks-prometheus"]]
+    assert argvs.index(disconnects[0]) < argvs.index(["kwokctl", "delete", "cluster", "--name", "pks"])

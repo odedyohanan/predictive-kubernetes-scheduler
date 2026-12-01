@@ -1,0 +1,74 @@
+# Prometheus scrape configuration for the KWOK testbed.
+#
+# Targets are reached by container name on the cluster's docker network (kwok-<cluster>); container names
+# assume CLUSTER_NAME=pks (infrastructure/versions.env, checked by a unit test).
+# Credentials: /pks/cluster holds copies of the cluster's CA and admin client certificate, refreshed by
+# `pks infra-up` / `pks cluster-up` (the cluster's own pki directory is recreated with every cluster).
+# TLS: the apiserver certificate is signed by the cluster CA and is verified (SAN "localhost"). The scheduler
+# and controller-manager serve self-signed certificates generated at startup, so those skip verification.
+# ca_file is set everywhere: without it Prometheus fails to reload TLS settings when the client certificate
+# files change ("unable to use specified CA cert: none configured"), which happens on every cluster recreate.
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+  evaluation_interval: 5s
+  external_labels:
+    testbed: kwok
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Real Kubernetes components ---------------------------------------------------------------------
+  - job_name: kube-apiserver
+    scheme: https
+    tls_config:
+      ca_file: /pks/cluster/ca.crt
+      server_name: localhost
+      cert_file: /pks/cluster/admin.crt
+      key_file: /pks/cluster/admin.key
+    static_configs:
+      - targets: ["kwok-pks-kube-apiserver:6443"]
+
+  - job_name: kube-scheduler
+    scheme: https
+    tls_config: &self_signed_tls
+      ca_file: /pks/cluster/ca.crt
+      insecure_skip_verify: true
+      cert_file: /pks/cluster/admin.crt
+      key_file: /pks/cluster/admin.key
+    static_configs:
+      - targets: ["kwok-pks-kube-scheduler:10259"]
+
+  - job_name: kube-controller-manager
+    scheme: https
+    tls_config: *self_signed_tls
+    static_configs:
+      - targets: ["kwok-pks-kube-controller-manager:10257"]
+
+  # KWOK (simulator) -------------------------------------------------------------------------------
+  - job_name: kwok-controller
+    static_configs:
+      - targets: ["kwok-pks-kwok-controller:10247"]
+
+  # Synthetic per-node usage metrics (Metric CRs). kwok's HTTP service discovery returns one target per
+  # (Metric, node) with __metrics_path__ set; the `metrics_name` label tells pks-usage from metrics-resource.
+  - job_name: kwok-node-metrics
+    http_sd_configs:
+      - url: http://kwok-pks-kwok-controller:10247/discovery/prometheus
+        refresh_interval: 15s
+    relabel_configs:
+      - source_labels: [__metrics_path__]
+        regex: /metrics/nodes/([^/]+)/.*
+        target_label: kwok_node
+    metric_relabel_configs:
+      # keep series small: the kubelet-shaped endpoint is only needed by metrics-server (Phase C)
+      - source_labels: [__name__]
+        regex: (pks_.*|node_cpu_usage_seconds_total|node_memory_working_set_bytes|scrape_error)
+        action: keep
+
+  # Kubernetes object state (optional container, see compose.yaml) ---------------------------------
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: ["pks-kube-state-metrics:8080"]

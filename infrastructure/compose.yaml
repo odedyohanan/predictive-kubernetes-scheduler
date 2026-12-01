@@ -1,0 +1,66 @@
+# Observability stack, deliberately OUTSIDE the Kubernetes cluster under investigation:
+# it survives cluster failures and recreation, and does not take resources from the experiment's nodes
+# (it still shares the same laptop, which is a known source of contention).
+#
+# Start with `make infra-up` (not plain `docker compose up`): it also copies the cluster credentials to
+# .pks/cluster/ and connects the containers to the cluster's docker network (kwok-<cluster>), which only
+# exists while a cluster is running. `make cluster-up` reconnects them after a cluster is recreated.
+#
+# Images come from infrastructure/versions.env (passed with --env-file).
+name: pks-observability
+
+services:
+  prometheus:
+    image: ${PROMETHEUS_IMAGE}
+    container_name: pks-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      # directory mount: a single-file bind mount goes stale when an editor replaces the file
+      - ./prometheus:/etc/prometheus:ro
+      - ../.pks/cluster:/pks/cluster:ro
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: ${GRAFANA_IMAGE}
+    container_name: pks-grafana
+    environment:
+      # Local, single-user research setup: anonymous admin, no login page.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+  kube-state-metrics:
+    # Optional profile: pulled from registry.k8s.io (see README if pulls fail behind a TLS-inspecting proxy).
+    profiles: [kube-state-metrics]
+    image: ${KUBE_STATE_METRICS_IMAGE}
+    container_name: pks-kube-state-metrics
+    command:
+      - --kubeconfig=/pks/cluster/kubeconfig.yaml
+      - --resources=nodes,pods,namespaces,jobs
+      - --port=8080
+      - --telemetry-port=8081
+    volumes:
+      - ../.pks/cluster:/pks/cluster:ro
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
