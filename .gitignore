@@ -10,8 +10,12 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Local generated credentials for the observability stack (cluster certs, kubeconfig)
+.pks/
+
 # Experiment outputs (large, regenerable)
 results/
+logs/
 datasets/
 
 # Local tooling / OS

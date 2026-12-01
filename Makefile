@@ -7,7 +7,7 @@ UV ?= uv
 .DEFAULT_GOAL := help
 
 .PHONY: help setup lint fmt test test-integration doctor \
-        cluster-up cluster-down cluster-status trace infra-up infra-down experiment smoke clean
+        cluster-up cluster-down cluster-status trace infra-up infra-down infra-status experiment smoke clean
 
 help: ## Show available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -51,12 +51,19 @@ SEED ?= 42
 trace: ## Generate a seeded trace, e.g. make trace SCENARIO=scenarios/bursty.yaml SEED=7
 	$(UV) run pks trace --scenario $(SCENARIO) --seed $(SEED)
 
-# ---- Implemented in later Phase A steps -------------------------------------------------------
-infra-up: ## Start Prometheus, Grafana, kube-state-metrics (Step 4)
-	@echo "not implemented yet (Phase A step 4)"; exit 1
+# ---- Observability (Docker Compose, outside the cluster) ----------------------------------------
+KSM ?= 0
 
-infra-down: ## Stop the observability stack (Step 4)
-	@echo "not implemented yet (Phase A step 4)"; exit 1
+infra-up: ## Start Prometheus + Grafana and link them to the cluster (KSM=1 adds kube-state-metrics)
+	$(UV) run pks infra-up $(if $(filter 1,$(KSM)),--with-ksm,)
+
+infra-down: ## Stop the observability stack (keeps metric history)
+	$(UV) run pks infra-down
+
+infra-status: ## Show observability containers and Prometheus target health
+	$(UV) run pks infra-status
+
+# ---- Implemented in later Phase A steps -------------------------------------------------------
 
 experiment: ## Run an experiment, e.g. make experiment SCENARIO=scenarios/stable.yaml SEED=42 (Step 6)
 	@echo "not implemented yet (Phase A step 6)"; exit 1
