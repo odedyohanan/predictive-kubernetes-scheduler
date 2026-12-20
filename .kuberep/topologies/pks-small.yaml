@@ -1,0 +1,11 @@
+# KubeREP copy of scenarios/topologies/small.yaml: 12 virtual nodes, 88 CPU, 352 GiB.
+apiVersion: kuberep.dev/v1alpha1
+kind: Topology
+metadata:
+  name: pks-small
+  description: PKS small heterogeneous cluster (6 small, 4 medium, 2 large virtual nodes).
+spec:
+  pools:
+    - {name: small, kind: virtual, count: 6, cpu: "4", memory: 16Gi}
+    - {name: medium, kind: virtual, count: 4, cpu: "8", memory: 32Gi}
+    - {name: large, kind: virtual, count: 2, cpu: "16", memory: 64Gi}
