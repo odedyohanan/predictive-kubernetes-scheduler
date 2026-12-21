@@ -7,7 +7,9 @@ KubeREP creates and removes its own cluster; the `make cluster-up` testbed is no
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 
 import pandas as pd
 import pytest
@@ -23,6 +25,7 @@ pytest.importorskip("pyarrow")
 pytestmark = pytest.mark.integration
 
 ENV = os.environ.get("PKS_KUBEREP_ENV", "pks-smoke")
+SEEN: dict[str, list[str]] = {}  # facts read from the cluster while it exists
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +36,16 @@ def run(tmp_path_factory):
     wfile = write_workload(trace, tmp / "workload.json")
     with kuberep_lab.Lab("pks-phase-a", name=ENV, results_dir=tmp / "results") as lab:
         result = lab.run("homogeneous-batch", seed=3, workload_source="file", workload_file=str(wfile))
+        scheduler = f"kwok-{lab.state.cluster_name}-kube-scheduler"
+        inspect = subprocess.run(["docker", "inspect", scheduler, "--format", "{{json .Args}}"],
+                                 capture_output=True, text=True, check=True)
+    SEEN["scheduler_args"] = json.loads(inspect.stdout)
     return trace, result
+
+
+def test_scheduler_client_limits_are_raised(run):
+    # Same limits as infrastructure/kwok/scheduler-config.yaml (recipe: control_plane_args).
+    assert {"--kube-api-qps=5000", "--kube-api-burst=10000"} <= set(SEEN["scheduler_args"])
 
 
 def test_every_workload_completes_with_full_lifecycle(run):
