@@ -43,6 +43,26 @@ def run(tmp_path_factory):
     return trace, result
 
 
+def test_dataset_carries_the_trace_and_usage_ground_truth(run):
+    trace, result = run
+    d = result.directory / "dataset"
+    jobs = pd.read_parquet(d / "jobs.parquet").set_index("job")
+    df = trace.df.set_index("workload_id")
+    assert set(jobs.index) == set(df.index)
+    assert (jobs["source_regime"] == df.loc[jobs.index, "regime"]).all()  # hidden state, via source
+    assert (jobs["cpu_profile"] == df.loc[jobs.index, "cpu_profile"]).all()
+    usage = pd.read_parquet(d / "pod_usage.parquet")
+    assert not usage.empty
+    for _, u in usage.sample(min(len(usage), 50), random_state=0).iterrows():  # PKS's own model agrees
+        cpu, mem = trace.usage_profiles(df.loc[u["job"]])
+        assert abs(cpu.value_at(u["age_s"]) - u["cpu_usage_m"]) < 1e-3
+        assert abs(mem.value_at(u["age_s"]) - u["mem_usage_mi"]) < 1e-3
+    ns = pd.read_parquet(d / "node_state.parquet")
+    per_node = usage.groupby(["t", "node"])["cpu_usage_m"].sum()
+    joined = ns.set_index(["t", "node"])["cpu_usage_m"].loc[per_node.index]
+    assert (abs(joined - per_node) < 1e-3).all()
+
+
 def test_scheduler_client_limits_are_raised(run):
     # Same limits as infrastructure/kwok/scheduler-config.yaml (recipe: control_plane_args).
     assert {"--kube-api-qps=5000", "--kube-api-burst=10000"} <= set(SEEN["scheduler_args"])
