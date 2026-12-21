@@ -104,6 +104,10 @@ uv pip install -e <path to kuberep>[datasets]
 make smoke-kuberep            # ~2 min, creates and removes its own cluster
 ```
 
+The run's `dataset/` holds the trace columns too: `jobs.parquet` (requests, limits, usage profiles,
+`source_regime`) and `pod_usage.parquet` (the usage model's true value per running pod at each node
+sample), so analysis does not need the trace file.
+
 PKS's own testbed (`make cluster-up`, `pks replay`) stays until the KubeREP path covers it.
 
 ## Learning notes
