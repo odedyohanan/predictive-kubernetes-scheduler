@@ -1,0 +1,19 @@
+# PKS Phase A testbed through KubeREP: standalone KWOK, the default kube-scheduler, trace replay from
+# a workload file (pks.workload.kuberep_workload), a Parquet dataset per run (recorder).
+# Prometheus and Grafana: `kuberep component install observability -e ENV` (optional).
+apiVersion: kuberep.dev/v1alpha1
+kind: Profile
+metadata:
+  name: pks-phase-a
+  description: PKS Phase A - trace replay on 12 KWOK nodes with synthetic usage and a recorded dataset.
+spec:
+  extends: scheduler-large-scale
+  kubernetes_version: v1.35.7   # matches infrastructure/versions.env (scheduler-plugins v0.35.x later)
+  topology:
+    profile: pks-small
+  workload_sources: [file]
+  add_collectors: [recorder]
+  # Same client limits as infrastructure/kwok/scheduler-config.yaml: the defaults (50/100) throttle
+  # binding during bursts and confound scheduling-latency measurements.
+  control_plane_args:
+    kube-scheduler: {kube-api-qps: 5000, kube-api-burst: 10000}

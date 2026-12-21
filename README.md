@@ -91,6 +91,25 @@ Run `make help` for all targets. Experiment targets arrive in later Phase A step
 Behind a TLS-inspecting corporate proxy, Docker inside the Colima VM may reject `registry.k8s.io` (used by
 the optional kube-state-metrics, `make infra-up KSM=1`) until the proxy's root CA is trusted in the VM.
 
+## Testbed through KubeREP (experimental)
+
+The Phase A testbed is moving to [KubeREP](https://github.com/odedyohanan/kuberep), a separate tool that
+creates local Kubernetes environments and replays workloads. PKS keeps the trace generator; KubeREP owns
+the cluster, the replay and the recorded dataset. The recipe is in `.kuberep/` (profile `pks-phase-a`:
+12 KWOK nodes, Kubernetes v1.35.7, scheduler client QPS 5000/burst 10000, recorder), and `pks.workload.kuberep_workload` writes a trace as a
+KubeREP workload file.
+
+```bash
+uv pip install -e <path to kuberep>[datasets]
+make smoke-kuberep            # ~2 min, creates and removes its own cluster
+```
+
+The run's `dataset/` holds the trace columns too: `jobs.parquet` (requests, limits, usage profiles,
+`source_regime`) and `pod_usage.parquet` (the usage model's true value per running pod at each node
+sample), so analysis does not need the trace file.
+
+PKS's own testbed (`make cluster-up`, `pks replay`) stays until the KubeREP path covers it.
+
 ## Learning notes
 
 Short notes written while building, about how the pieces work:

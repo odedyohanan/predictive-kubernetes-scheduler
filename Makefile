@@ -71,6 +71,9 @@ experiment: ## Run an experiment, e.g. make experiment SCENARIO=scenarios/stable
 smoke: ## End-to-end smoke test (Step 8)
 	@echo "not implemented yet (Phase A step 8)"; exit 1
 
+smoke-kuberep: ## Smoke trace replayed through KubeREP (needs kuberep[datasets] in the venv; own cluster)
+	$(UV) run pytest -m integration tests/smoke/test_kuberep_smoke.py
+
 clean: ## Remove caches (keeps results/)
 	rm -rf .pytest_cache .ruff_cache
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
