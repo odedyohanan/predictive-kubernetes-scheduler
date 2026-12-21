@@ -13,3 +13,7 @@ spec:
     profile: pks-small
   workload_sources: [file]
   add_collectors: [recorder]
+  # Same client limits as infrastructure/kwok/scheduler-config.yaml: the defaults (50/100) throttle
+  # binding during bursts and confound scheduling-latency measurements.
+  control_plane_args:
+    kube-scheduler: {kube-api-qps: 5000, kube-api-burst: 10000}
